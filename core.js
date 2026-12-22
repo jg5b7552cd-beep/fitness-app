@@ -25,6 +25,14 @@ export const ACTIVITY = [
 
 const r10 = x => Math.round(x / 10) * 10;
 
+/** Bereiche je Phase aus Studien. Eiweiß in g je kg Körpergewicht: Morton 2018, Iraki 2019; Diät: Helms 2014
+ *  (2,3 bis 3,1 g je kg fettfreie Masse, umgerechnet). Fett als Anteil der Kalorien: Iraki 2019, Diät: Helms 2014,
+ *  Untergrenze überall 20 %, weil fettarme Kost Testosteron senkt (Whittaker 2021). */
+export const RANGES = { bulk: { p: [1.6, 2.2], f: [.2, .35] }, hold: { p: [1.6, 2.2], f: [.2, .35] }, cut: { p: [1.8, 2.7], f: [.2, .3] } };
+/** Salz-Obergrenze in g: mittlere Stufe der DASH-Sodium-Studie (100 mmol Natrium je 2.100 kcal), wächst mit den Kalorien.
+ *  Nie unter 5,8 g (2.300 mg Natrium, National Academies 2019) und vorsichtshalber nie über 10 g. */
+export const saltMax = kcal => Math.min(10, Math.max(5.8, Math.round(kcal / 2100 * 58) / 10));
+
 /** Tagesziele und Zielbereiche aus Profil und aktuellem Gewicht. */
 export function targets(p, kg) {
   const bmr = 10 * kg + 6.25 * p.height - 5 * p.age + (p.sex === 'w' ? -161 : 5); // Mifflin-St.-Jeor
@@ -35,14 +43,14 @@ export function targets(p, kg) {
   const carb = Math.max(0, Math.round((kcal - prot * 4 - fat * 9) / 4));
   const goal = Array(N.length).fill(null), zone = Array(N.length).fill(null);
   const set = (k, g, lo, hi) => { goal[I[k]] = g; zone[I[k]] = [lo, hi]; };
-  const pr = p.phase === 'cut' ? [1.8, 2.7] : [1.6, 2.2]; // g je kg Körpergewicht
+  const { p: pr, f: fr } = RANGES[p.phase];
   set('kcal', kcal, kcal * .95, kcal * 1.05);
   set('p', prot, Math.min(prot, pr[0] * kg), Math.max(prot, pr[1] * kg));
-  set('f', fat, Math.min(fat, kcal * .2 / 9), Math.max(fat, kcal * .35 / 9));
+  set('f', fat, Math.min(fat, kcal * fr[0] / 9), Math.max(fat, kcal * fr[1] / 9));
   set('c', carb, carb * .85, carb * 1.15);
-  set('fib', 30, 30, null);
+  set('fib', 30, 25, null); // Reynolds 2019: größter Nutzen ab 25 bis 29 g
   set('sat', null, 0, kcal * .1 / 9);
-  set('salt', null, 0, 6);
+  set('salt', null, 0, saltMax(kcal));
   for (const k in MICRO) set(k, MICRO[k][p.sex === 'w' ? 1 : 0], MICRO[k][p.sex === 'w' ? 1 : 0], MICRO[k][2]);
   return { bmr: Math.round(bmr), calc, tdee, kcal, goal, zone };
 }

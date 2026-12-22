@@ -112,7 +112,7 @@ const views = {
       : '<p class="note">Sobald du etwas einträgst, siehst du hier, was noch fehlt und was schon passt.</p>'}
     <div><h2>Makros für ${{ bulk: 'den Muskelaufbau', hold: 'das Halten', cut: 'die Diät' }[S.prof.phase]}</h2>${['kcal', 'p', 'c', 'f', 'fib', 'sug', 'sat', 'salt'].map(line).join('')}${s.col > 0 ? `<div class="bar none"><div class="row"><b>Kollagen</b><span class="n">${fmt(s.col / n, 1)} <small>g</small></span></div><p class="mut sm">${S.range > 1 ? `genommen an ${days.filter(d => C.sum(d.entries).col > 0).length} von ${days.length} Tagen` : 'zählt nur bei den Kalorien, nicht beim Eiweiß'}</p></div>` : ''}</div>
     <div><h2>Mikros</h2>${missing ? '<p class="note" style="margin-top:8px">Auf vielen Packungen stehen keine Vitamine und Mineralstoffe. Bei Werten mit „ohne Angabe“ hast du vermutlich mehr gegessen als angezeigt.</p>' : ''}${N.slice(8).map(x => line(x[0])).join('')}</div>
-    <p class="mut sm">Der grüne Bereich ist das Ziel. Eiweiß: ${S.prof.phase === 'cut' ? '1,8 bis 2,7' : '1,6 bis 2,2'} g je kg Körpergewicht, Fett: 20 bis 35 % der Kalorien. Mikros: D-A-CH-Referenzwerte für 25 bis 51 Jahre (Stand 2024), Obergrenzen der EFSA. Das ersetzt keine ärztliche Beratung.</p></div>`;
+    <p class="mut sm">Der grüne Bereich ist das Ziel. In der Phase „${C.PHASES[S.prof.phase][0]}“ gilt: Eiweiß ${C.RANGES[S.prof.phase].p.map(x => fmt(x, 1)).join(' bis ')} g je kg Körpergewicht, Fett ${C.RANGES[S.prof.phase].f.map(x => Math.round(x * 100)).join(' bis ')} % und gesättigte Fettsäuren höchstens 10 % der Kalorien. Die Salzgrenze wächst mit deinem Kalorienziel. Die Studien dazu stehen im Profil unter „Quellen und Datenschutz“. Mikros: D-A-CH-Referenzwerte für 25 bis 51 Jahre (Stand 2024), Obergrenzen der EFSA. Das ersetzt keine ärztliche Beratung.</p></div>`;
   },
 
   gewicht() {
@@ -146,7 +146,7 @@ const views = {
     <p>Produktdaten: <a class="link" href="https://world.openfoodfacts.org" rel="noreferrer">Open Food Facts</a>, Lizenz ODbL. Freiwillige pflegen sie, deshalb können Werte falsch sein. Vergleiche neue Produkte einmal mit der Packung.</p>
     <p>Lebensmittel und Gerichte: Max Rubner-Institut (2025), <a class="link" href="https://www.blsdb.de" rel="noreferrer">Bundeslebensmittelschlüssel</a> 4.0, DOI 10.25826/Data20251217-134202-0, Lizenz CC BY 4.0. Auszug, gerundet, Portionsgrößen ergänzt.</p>
     <p>Einfache Grundlebensmittel: USDA National Nutrient Database, Release 28. Kohlenhydrate sind wie in der EU ohne Ballaststoffe angegeben. Skyr, Quark, Proteinpulver und einige Fertiggerichte: typische Packungswerte.</p>
-    <p>Grundumsatz: Formel von Mifflin und St. Jeor. Referenzwerte: DGE/ÖGE 2024, EFSA 2024.</p><p>Barcode-Leser: zxing-wasm (MIT). Schrift: Barlow (OFL).</p></div></details>
+    <p>Bereiche je Phase: Eiweiß nach Morton 2018 und Iraki 2019, in der Diät nach Helms 2014. Fett nach Iraki 2019 und Helms 2014, Untergrenze nach Whittaker 2021. Ballaststoffe nach Reynolds 2019. Salz: mittlere Stufe der DASH-Sodium-Studie (Sacks 2001), umgerechnet auf dein Kalorienziel, mindestens 5,8 g und höchstens 10 g. Gesättigte Fettsäuren: WHO 2023.</p><p>Grundumsatz: Formel von Mifflin und St. Jeor. Referenzwerte: DGE/ÖGE 2024, EFSA 2024.</p><p>Barcode-Leser: zxing-wasm (MIT). Schrift: Barlow (OFL).</p></div></details>
     <button class="btn danger" style="width:100%;margin-top:30px" data-act="wipe">Alle Daten löschen</button></div>`;
   },
 };
