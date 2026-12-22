@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Stadion</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Kalorien- und Nährwerttracker mit Barcode-Scan. Alle Daten bleiben auf deinem Gerät.">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://world.openfoodfacts.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#15100f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stadion">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="main"></main>
+<nav id="nav" aria-label="Bereiche" hidden>
+  <button data-act="tab" data-id="tag"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8.500 9h7M8.500 13h7M8.500 17h4"/></svg>Tagebuch</button>
+  <button data-act="tab" data-id="werte"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16M9 5v4M15 10v4M7 15v4"/></svg>Nährwerte</button>
+  <button data-act="scan" class="scan" aria-label="Barcode scannen"><svg viewBox="0 0 24 24"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8.500v7M10 8.500v7M13.500 8.500v7M17 8.500v7"/></svg></button>
+  <button data-act="tab" data-id="gewicht"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 4-7 5 4"/></svg>Gewicht</button>
+  <button data-act="tab" data-id="profil"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.500 3.800-6.500 8-6.500s7.400 2 8 6.500"/></svg>Profil</button>
+</nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
