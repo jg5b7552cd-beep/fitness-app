@@ -17,7 +17,10 @@ const MICRO = {
   b12: [4, 4, null], b6: [1.6, 1.4, 12], fol: [300, 300, null], vc: [110, 95, null], a: [850, 700, null], e: [14, 12, 300],
 };
 
-export const PHASES = { bulk: ['Masse', 300], hold: ['Halten', 0], cut: ['Diät', -500] };
+// [Name, Überschuss oder Defizit in kcal für Männer, für Frauen]. Bei meist kleinerem Körper entspricht das
+// einem ähnlichen Tempo: etwa 0,25 bis 0,5 % Zunahme (Iraki 2019) oder 0,5 bis 1 % Abnahme je Woche (Helms 2014).
+export const PHASES = { bulk: ['Masse', 300, 200], hold: ['Halten', 0, 0], cut: ['Diät', -500, -400] };
+export const phaseDelta = p => PHASES[p.phase][p.sex === 'w' ? 2 : 1];
 export const ACTIVITY = [
   [1.3, 'Kaum Bewegung'], [1.45, 'Sitzender Job, 1–3× Training'], [1.6, 'Sitzender Job, 4–6× Training'],
   [1.75, 'Körperlicher Job oder täglich Training'], [1.95, 'Schwere Arbeit plus Training'],
@@ -25,10 +28,16 @@ export const ACTIVITY = [
 
 const r10 = x => Math.round(x / 10) * 10;
 
-/** Bereiche je Phase aus Studien. Eiweiß in g je kg Körpergewicht: Morton 2018, Iraki 2019; Diät: Helms 2014
- *  (2,3 bis 3,1 g je kg fettfreie Masse, umgerechnet). Fett als Anteil der Kalorien: Iraki 2019, Diät: Helms 2014,
- *  Untergrenze überall 20 %, weil fettarme Kost Testosteron senkt (Whittaker 2021). */
-export const RANGES = { bulk: { p: [1.6, 2.2], f: [.2, .35] }, hold: { p: [1.6, 2.2], f: [.2, .35] }, cut: { p: [1.8, 2.7], f: [.2, .3] } };
+/** Bereiche je Phase und Geschlecht aus Studien. Eiweiß in g je kg Körpergewicht: Morton 2018, Iraki 2019; Frauen:
+ *  Malowany 2019 (Bedarf im Schnitt 1,49 g), Sims 2023 (bis 2,2 g). Diät: Helms 2014, 2,3 bis 3,1 g je kg fettfreie Masse,
+ *  umgerechnet mit etwa 12 bis 22 % Körperfett bei Männern und 23 bis 27 % bei Frauen. Fett als Anteil der Kalorien:
+ *  Iraki 2019, Diät: Helms 2014, Untergrenze 20 %, weil fettarme Kost bei Männern Testosteron senkt (Whittaker 2021). */
+const RANGES = {
+  bulk: { m: [1.6, 2.2], w: [1.5, 2.2], f: [.2, .35] },
+  hold: { m: [1.6, 2.2], w: [1.5, 2.2], f: [.2, .35] },
+  cut: { m: [1.8, 2.7], w: [1.7, 2.4], f: [.2, .3] },
+};
+export const ranges = p => ({ p: RANGES[p.phase][p.sex === 'w' ? 'w' : 'm'], f: RANGES[p.phase].f });
 /** Salz-Obergrenze in g: mittlere Stufe der DASH-Sodium-Studie (100 mmol Natrium je 2.100 kcal), wächst mit den Kalorien.
  *  Nie unter 5,8 g (2.300 mg Natrium, National Academies 2019) und vorsichtshalber nie über 10 g. */
 export const saltMax = kcal => Math.min(10, Math.max(5.8, Math.round(kcal / 2100 * 58) / 10));
@@ -38,12 +47,12 @@ export function targets(p, kg) {
   const bmr = 10 * kg + 6.25 * p.height - 5 * p.age + (p.sex === 'w' ? -161 : 5); // Mifflin-St.-Jeor
   const calc = r10(bmr * p.activity);
   const tdee = p.tdee || calc;
-  const kcal = Math.max(1200, tdee + (p.delta ?? PHASES[p.phase][1]));
+  const kcal = Math.max(1200, tdee + (p.delta ?? phaseDelta(p)));
   const prot = Math.round(p.proteinKg * kg), fat = Math.round(p.fatKg * kg);
   const carb = Math.max(0, Math.round((kcal - prot * 4 - fat * 9) / 4));
   const goal = Array(N.length).fill(null), zone = Array(N.length).fill(null);
   const set = (k, g, lo, hi) => { goal[I[k]] = g; zone[I[k]] = [lo, hi]; };
-  const { p: pr, f: fr } = RANGES[p.phase];
+  const { p: pr, f: fr } = ranges(p);
   set('kcal', kcal, kcal * .95, kcal * 1.05);
   set('p', prot, Math.min(prot, pr[0] * kg), Math.max(prot, pr[1] * kg));
   set('f', fat, Math.min(fat, kcal * fr[0] / 9), Math.max(fat, kcal * fr[1] / 9));
