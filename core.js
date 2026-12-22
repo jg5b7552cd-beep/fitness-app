@@ -50,15 +50,21 @@ export function targets(p, kg) {
 export const factor = e => (e.unit === 'g' || e.unit === 'ml' ? e.amt / 100 : e.amt);
 
 /** Kollagen je 100 g: 21. Wert eines Lebensmittels. Ohne Angabe bei Kollagenpulver am Namen erkannt, sonst null. */
-export const collagen = f => f.v[N.length] ?? (/[ck]ollagen/i.test(f.name) && f.v[1] >= 50 ? (f.v[1] >= 85 ? 100 : f.v[1]) : null);
+const powder = f => /[ck]ollagen/i.test(f.name) && f.v[1] >= 50;
+export const collagen = f => f.v[N.length] ?? (powder(f) ? (f.v[1] >= 85 ? 100 : f.v[1]) : null);
+/** Werte, wie sie im Tagebuch zählen: Eiweiß aus Kollagen (etwa 90 % davon) fällt weg, die Kalorien bleiben. */
+export function counted(f) {
+  const c = collagen(f); if (!(c > 0) || f.v[1] == null) return f.v;
+  const v = f.v.slice(); v[1] = powder(f) ? 0 : Math.max(0, v[1] - c * .9); return v;
+}
 
 /** Summe von Einträgen; miss zählt je Nährstoff die Einträge ohne Angabe. */
 export function sum(entries) {
   const v = Array(N.length).fill(0), miss = Array(N.length).fill(0);
   let col = 0;
   for (const e of entries) {
-    const f = factor(e); col += (collagen(e) || 0) * f;
-    for (let i = 0; i < N.length; i++) e.v[i] == null ? miss[i]++ : v[i] += e.v[i] * f;
+    const f = factor(e), ev = counted(e); col += (collagen(e) || 0) * f;
+    for (let i = 0; i < N.length; i++) ev[i] == null ? miss[i]++ : v[i] += ev[i] * f;
   }
   return { v, miss, col, n: entries.length };
 }
