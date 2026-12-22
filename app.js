@@ -7,7 +7,13 @@ const { N, I, db, fmt, num } = C;
 const S = { tab: 'tag', date: C.today(), day: null, prof: null, weights: {}, foods: new Map(), stats: {}, tpl: [], range: 1, span: 90 };
 const $ = (q, r = document) => r.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const base = new Map(BASE.map(([id, name, unit, v, por, alias]) => [id, { id, name, unit, v, alias, src: id[0] === 'u' ? 'usda' : 'typ', por: por ? por.split(',').map(p => { const [a, b] = p.split(':'); return [a, +b]; }) : [] }]));
+const portions = p => p ? p.split(',').map(x => { const [a, b] = x.split(':'); return [a, +b]; }) : [];
+const base = new Map(BASE.map(([id, name, unit, v, por, alias]) => [id, { id, name, unit, v, alias, src: id[0] === 'u' ? 'usda' : 'typ', por: portions(por) }]));
+// Bundeslebensmittelschlüssel: 6.800 Lebensmittel und Gerichte, erst nach dem Start geladen
+const bls = new Map(); let blsP;
+const loadBls = () => blsP ??= fetch('data/bls-4.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(j => {
+  const por = j.por.map(portions); for (const [id, name, v, p, ml] of j.foods) bls.set(id, { id, name, unit: ml ? 'ml' : 'g', v, por: por[p], src: 'bls' });
+}).catch(e => { blsP = null; throw e; });
 const COL = { kcal: 'var(--kcal)', p: 'var(--p)', c: 'var(--c)', f: 'var(--f)' };
 const ICON = {
   plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>',
@@ -21,7 +27,7 @@ const goals = () => C.targets(S.prof, kgAt(S.date) || 75);
 const saveProf = () => db.put('kv', S.prof, 'profile');
 const loadDay = async d => (await db.get('days', d)) || { date: d, entries: [] };
 const saveDay = () => db.put('days', S.day);
-const food = id => S.foods.get(id) || base.get(id);
+const food = id => S.foods.get(id) || base.get(id) || bls.get(id);
 const mealName = id => S.prof.meals.find(m => m.id === id)?.name ?? 'Weitere';
 
 let toastT;
@@ -138,7 +144,8 @@ const views = {
     <div class="g2"><button class="btn" data-act="export">Sichern</button><label class="btn" tabindex="0">Einspielen<input type="file" id="import" accept=".json,application/json" hidden></label></div>
     <details><summary>Quellen und Datenschutz</summary><div class="stack sm mut"><p>Beim Scannen wird nur die Nummer des Barcodes an Open Food Facts geschickt. Sonst verlässt nichts dein Gerät.</p>
     <p>Produktdaten: <a class="link" href="https://world.openfoodfacts.org" rel="noreferrer">Open Food Facts</a>, Lizenz ODbL. Freiwillige pflegen sie, deshalb können Werte falsch sein. Vergleiche neue Produkte einmal mit der Packung.</p>
-    <p>Grundlebensmittel: USDA National Nutrient Database, Release 28. Kohlenhydrate sind wie in der EU ohne Ballaststoffe angegeben. Skyr, Quark, Proteinpulver und einige Fertiggerichte: typische Packungswerte.</p>
+    <p>Lebensmittel und Gerichte: Max Rubner-Institut (2025), <a class="link" href="https://www.blsdb.de" rel="noreferrer">Bundeslebensmittelschlüssel</a> 4.0, DOI 10.25826/Data20251217-134202-0, Lizenz CC BY 4.0. Auszug, gerundet, Portionsgrößen ergänzt.</p>
+    <p>Einfache Grundlebensmittel: USDA National Nutrient Database, Release 28. Kohlenhydrate sind wie in der EU ohne Ballaststoffe angegeben. Skyr, Quark, Proteinpulver und einige Fertiggerichte: typische Packungswerte.</p>
     <p>Grundumsatz: Formel von Mifflin und St. Jeor. Referenzwerte: DGE/ÖGE 2024, EFSA 2024.</p><p>Barcode-Leser: zxing-wasm (MIT). Schrift: Barlow (OFL).</p></div></details>
     <button class="btn danger" style="width:100%;margin-top:30px" data-act="wipe">Alle Daten löschen</button></div>`;
   },
@@ -262,15 +269,25 @@ async function addEntries(list, meal) {
   }
   await db.put('days', day); await db.put('kv', S.stats, 'stats'); await render(true);
 }
+// Alltagswörter, die in der Datenbank anders heißen
+const SYN = { nudel: 'teigwaren', nudeln: 'teigwaren', pasta: 'teigwaren', spaghetti: 'teigwaren', semmel: 'brotchen', weckle: 'brotchen', bulette: 'frikadelle', fleischkuchle: 'frikadelle', fleischpflanzerl: 'frikadelle', huhn: 'hahnchen', chicken: 'hahnchen', truthahn: 'pute', mohre: 'karotte', mohren: 'karotte', porree: 'lauch', hack: 'hackfleisch', ruhrei: 'ruhreier', yoghurt: 'joghurt', jogurt: 'joghurt', huttenkase: 'korniger frischkase', knodel: 'kloß', kloss: 'knodel', pfannkuchen: 'eierkuchen', leberkas: 'leberkase', fritten: 'pommes', kebab: 'doner', schoko: 'schokolade', eiweisspulver: 'whey', nutella: 'nuss nougat creme', gummibarchen: 'fruchtgummi', blaukraut: 'rotkohl', nudelsuppe: 'bruhe mit eierteigwaren' };
+const RARE = ['konserve', 'angereichert', 'tiefgefroren', 'pulver', ' schaf ', 'kaninchen', ' pferd ', ' ziege', ' reh', 'hirsch', 'wildschwein', ' gans'];
+const texts = new WeakMap(), text = f => texts.get(f) ?? (texts.set(f, makeText(f)), texts.get(f)); // vorbereiteter Suchtext
+const makeText = f => (n => ' ' + n + ' ' + n.replace(/ /g, '') + ' ' + C.norm((f.brand || '') + ' ' + (f.alias || '')) + ' ' + (f.ean || ''))(C.norm(f.name).replace(/[,.](?!\d)|[^a-z0-9%,.]+/g, ' ').replace(/ +/g, ' ').trim());
+const forms = w => [w, SYN[w] && C.norm(SYN[w]), w.length > 5 && w.replace(/(en|n|e|s)$/, '')].filter(Boolean);
 function search(q) {
-  const w = C.norm(q).split(/\s+/).filter(Boolean), hid = new Set([...S.foods.values()].map(f => f.rep).filter(Boolean)), out = [];
-  for (const f of [...S.foods.values(), ...base.values()]) {
+  const w = C.norm(q).split(/[^a-z0-9%,.]+/).filter(Boolean).map(forms), hid = new Set([...S.foods.values()].map(f => f.rep).filter(Boolean)), out = [];
+  if (!w.length) return out;
+  for (const src of [S.foods, base, bls]) for (const f of src.values()) {
     if (hid.has(f.id)) continue;
-    const n = C.norm(f.name), all = n + ' ' + C.norm((f.brand || '') + ' ' + (f.alias || '')) + ' ' + (f.ean || '');
-    if (!w.every(x => all.includes(x))) continue;
-    out.push([(n.startsWith(w[0]) ? 4 : (' ' + n).includes(' ' + w[0]) ? 2 : 0) + Math.min(6, (S.stats[f.id]?.n || 0)) + (S.foods.has(f.id) ? 1 : 0), f]);
+    const t = text(f), hit = w.map(fs => fs.findIndex(x => t.includes(x)));
+    if (hit.includes(-1)) continue;
+    let p = Math.min(6, S.stats[f.id]?.n || 0) * 2 + (src === S.foods ? 5 : src === base ? 4 : 0) - Math.min(6, f.name.length / 14);
+    w.forEach((fs, i) => { const x = fs[hit[i]]; p += (hit[i] ? 0 : 1) + (t.startsWith(' ' + x + ' ') ? 5 : t.startsWith(' ' + x) ? 3 : t.includes(' ' + x) ? 2 : t.includes(x + ' ') ? 1.5 : 0); });
+    for (const x of RARE) if (t.includes(x) && !C.norm(q).includes(x)) p -= 2;
+    out.push([p, f]);
   }
-  return out.sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name, 'de')).slice(0, 60).map(x => x[1]);
+  return out.sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name, 'de')).slice(0, 80).map(x => x[1]);
 }
 const foodRow = f => { const a = S.stats[f.id]?.amt, e = { ...f, amt: a || (f.unit === 'g' || f.unit === 'ml' ? 100 : 1) }; return `<button type="button" class="it" data-act="pick" data-id="${esc(f.id)}"><span>${esc(f.name)}<small>${amtText(e)}${f.brand ? ' · ' + esc(f.brand) : ''}</small></span><span class="n">${fmt((f.v[0] ?? 0) * C.factor(e))}<small>kcal</small></span></button>`; };
 
@@ -296,6 +313,7 @@ function openPicker(meal, tab = 'recent') {
     $('#list', d).innerHTML = h;
   };
   $('#q', d).addEventListener('input', draw); draw();
+  if (!bls.size) loadBls().then(() => d.open && draw(), () => { $('#list', d).insertAdjacentHTML('beforebegin', '<p class="note warn">Die große Lebensmittelliste konnte nicht geladen werden. Mit Internetverbindung klappt es beim nächsten Öffnen.</p>'); });
 }
 
 const four = v => `<div class="top">${['kcal', 'p', 'c', 'f'].map(k => `<div style="--k:${COL[k]}"><span class="n">${fmt(v[I[k]])}</span><small class="mut">${k === 'kcal' ? 'kcal' : k === 'c' ? 'Kohlenhydr.' : N[I[k]][1]}</small></div>`).join('')}</div>`;
@@ -320,7 +338,7 @@ function openAmount({ food: f, entry, meal, done, fresh }) {
   const upd = () => { const a = num($('#amt', d).value) || 0, k = isG() ? a / 100 : a, v = cur.v.map(x => x == null ? null : x * k); $('#four', d).innerHTML = four(v); $('#more', d).innerHTML = table(v); $('.btn.main', d).disabled = !(a > 0); };
   const draw = val => {
     const por = [...(isG() ? [['', 100]] : [['', 1], ['', 2]]), ...(cur.por || []), ...(cur.por?.[0] ? [['2 × ' + cur.por[0][0], cur.por[0][1] * 2]] : [])];
-    const src = { off: 'Werte von Open Food Facts', usda: 'Grundlebensmittel (USDA)', typ: 'Typische Packungswerte, je Marke etwas anders' }[cur.src] || '';
+    const src = { off: 'Werte von Open Food Facts', usda: 'Grundlebensmittel (USDA)', bls: 'Bundeslebensmittelschlüssel', typ: 'Typische Packungswerte, je Marke etwas anders' }[cur.src] || '';
     $('#body', d).innerHTML = `<p class="mut sm">${[cur.brand && esc(cur.brand), src].filter(Boolean).join(' · ')}</p>
     ${cur.v[0] == null ? '<p class="note warn">Für dieses Produkt fehlen die Kalorien. Ergänze sie unter „Nährwerte ändern“.</p>' : fresh && C.implausible(cur.v) ? '<p class="note warn">Kalorien und Makros passen nicht zusammen. Vergleiche die Werte mit der Packung.</p>' : ''}
     <div id="four"></div>${fld('amt', 'Menge', val ?? first, esc(cur.unit), '', 'enterkeyhint="done"')}
@@ -366,7 +384,7 @@ function openForm(f, done) {
       if (er) { $('#e', d).textContent = er; return; }
       const own = f.id && S.foods.has(f.id), n = { ...(own ? S.foods.get(f.id) : {}), id: own || f.src === 'off' ? f.id : C.uid('o'), name, brand: g('br'), unit: u, v: vals, por: pa > 0 ? [[g('pn') || 'Portion', pa], ...(f.por || []).slice(1)] : [], src: 'own' };
       if (ean) n.ean = ean.length === 12 ? '0' + ean : ean; else delete n.ean;
-      if (f.id && base.has(f.id)) n.rep = f.id;
+      if (f.id && !S.foods.has(f.id) && (base.has(f.id) || bls.has(f.id))) n.rep = f.id;
       if (n.id !== f.id && f.id && S.stats[f.id]) S.stats[n.id] = S.stats[f.id];
       S.foods.set(n.id, n); await db.put('foods', n); d.close(); done(n);
     },
@@ -480,5 +498,6 @@ document.addEventListener('visibilitychange', () => { const t = C.today(); if (!
     Object.assign(S, { prof: p || null, weights: w || {}, stats: s || {}, tpl: t || [], foods: new Map(f.map(x => [x.id, x])), day: await loadDay(S.date) });
     await render();
   } catch (e) { console.error(e); $('#main').innerHTML = '<div class="hello stack"><h1>Speicher nicht verfügbar</h1><p>Die App kann auf diesem Gerät nichts speichern. Öffne sie nicht im privaten Modus und lade sie neu.</p></div>'; }
+  loadBls().catch(() => {});
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
