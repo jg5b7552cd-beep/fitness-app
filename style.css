@@ -53,6 +53,7 @@ main{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 10px)
 .macros{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
 .macros>*{text-align:left;padding-top:7px;border-top:4px solid var(--k)}
 .macros .n{font-size:26px}.macros .n small{font:500 14px Barlow;color:var(--mut)}
+.took{display:flex;align-items:center;gap:10px;margin-top:16px;padding:10px 14px;border-radius:13px;background:var(--up);font-size:15px}.took::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--ok)}.took span{flex:1}.took b{font-size:22px}
 .meal{margin-top:26px}
 .meal>.row{gap:2px;border-bottom:2px solid #ffffff38;padding-bottom:4px}
 .meal>.row h2{flex:1;overflow-wrap:anywhere}

@@ -49,14 +49,18 @@ export function targets(p, kg) {
 
 export const factor = e => (e.unit === 'g' || e.unit === 'ml' ? e.amt / 100 : e.amt);
 
+/** Kollagen je 100 g: 21. Wert eines Lebensmittels. Ohne Angabe bei Kollagenpulver am Namen erkannt, sonst null. */
+export const collagen = f => f.v[N.length] ?? (/[ck]ollagen/i.test(f.name) && f.v[1] >= 50 ? (f.v[1] >= 85 ? 100 : f.v[1]) : null);
+
 /** Summe von Einträgen; miss zählt je Nährstoff die Einträge ohne Angabe. */
 export function sum(entries) {
   const v = Array(N.length).fill(0), miss = Array(N.length).fill(0);
+  let col = 0;
   for (const e of entries) {
-    const f = factor(e);
+    const f = factor(e); col += (collagen(e) || 0) * f;
     for (let i = 0; i < N.length; i++) e.v[i] == null ? miss[i]++ : v[i] += e.v[i] * f;
   }
-  return { v, miss, n: entries.length };
+  return { v, miss, col, n: entries.length };
 }
 
 export function zoneState(x, z) {
@@ -104,10 +108,10 @@ export function validEan(s) {
   return (10 - d.reverse().reduce((t, x, i) => t + x * (i % 2 ? 1 : 3), 0) % 10) % 10 === c;
 }
 
-/** Fertige Nährwerte als Text: STADION1;Name;Marke;Einheit;Portion=Menge;20 Werte je 100 g in der Reihenfolge von N, leer = keine Angabe. */
+/** Fertige Nährwerte als Text: STADION1;Name;Marke;Einheit;Portion=Menge;20 Werte je 100 g in der Reihenfolge von N, dann freiwillig Kollagen. Leer = keine Angabe. */
 export function parseCode(s) {
   const p = String(s).trim().replace(/^`+|`+$/g, '').split(';').map(x => x.trim());
-  if (p[0] !== 'STADION1' || p.length !== 5 + N.length || !p[1] || !['g', 'ml', 'Stück'].includes(p[3])) return null;
+  if (p[0] !== 'STADION1' || p.length < 5 + N.length || p.length > 6 + N.length || !p[1] || !['g', 'ml', 'Stück'].includes(p[3])) return null;
   const v = p.slice(5).map(x => x === '' ? null : Number(x)), [pn, pa] = p[4].split('=');
   if (v[0] == null || v.some(x => x != null && !(x >= 0))) return null;
   return { name: p[1].slice(0, 120), brand: p[2].slice(0, 60), unit: p[3], v, por: pn && +pa > 0 ? [[pn, +pa]] : [] };
