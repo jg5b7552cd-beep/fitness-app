@@ -373,7 +373,7 @@ function openTemplate(id, meal, done, changed) {
 function openForm(f, done) {
   const v = f.v || [], unit = f.unit || 'g', inp = ([k, l, u], i) => fld('v_' + k, l, v[i], u);
   const per = u => u === 'g' || u === 'ml' ? `Nährwerte je 100 ${u}` : 'Nährwerte je Stück';
-  const d = sheet(f.id ? 'Nährwerte ändern' : 'Neues Lebensmittel', `${f.note ? `<p class="note">${esc(f.note)}</p>` : ''}<label class="fld"><span>Name</span><input id="nm" autocomplete="off" value="${esc(f.name)}"></label><label class="fld"><span>Marke (freiwillig)</span><input id="br" autocomplete="off" value="${esc(f.brand)}"></label>
+  const d = sheet(f.id ? 'Nährwerte ändern' : 'Neues Lebensmittel', `${f.note ? `<p class="note">${esc(f.note)}</p>` : ''}${f.id || f.ean ? '' : `<details ${f.pasted ? 'hidden' : ''}><summary>Fertige Werte einfügen</summary><label class="fld"><span>Code von Claude</span><input id="ps" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="STADION1;…"><small>Halte das Feld gedrückt und tippe auf „Einsetzen“.</small></label></details>`}<label class="fld"><span>Name</span><input id="nm" autocomplete="off" value="${esc(f.name)}"></label><label class="fld"><span>Marke (freiwillig)</span><input id="br" autocomplete="off" value="${esc(f.brand)}"></label>
   <div class="fld"><span>Einheit</span>${chips('un', [['g', 'Gramm'], ['ml', 'Milliliter'], ['Stück', 'Stück']], unit)}</div><h3 id="per">${per(unit)}</h3>
   <div class="g2">${N.slice(0, 8).map(inp).join('')}</div><details><summary>Vitamine und Mineralstoffe</summary><div class="g2">${N.slice(8).map((x, i) => inp(x, i + 8)).join('')}</div></details>
   <div class="g2"><label class="fld"><span>Portion heißt</span><input id="pn" autocomplete="off" placeholder="z. B. Becher" value="${esc(f.por?.[0]?.[0])}"></label>${fld('pa', 'Portion hat', f.por?.[0]?.[1], '<span id="pu">' + esc(unit) + '</span>')}</div>
@@ -390,6 +390,11 @@ function openForm(f, done) {
     },
     del: async () => { S.foods.delete(f.id); await db.del('foods', f.id); document.querySelectorAll('dialog').forEach(x => x.close()); toast('Lebensmittel gelöscht. Einträge im Tagebuch bleiben.'); },
   }, 'full');
+  $('#ps', d)?.addEventListener('input', e => {
+    if (!e.target.value.trim()) return; const x = C.parseCode(e.target.value);
+    if (!x) { $('#e', d).textContent = ''; e.target.nextElementSibling.textContent = 'Das ist kein vollständiger Code. Kopier ihn noch einmal ganz.'; return; }
+    d.close(); openForm({ ...x, pasted: true, note: 'Werte übernommen. Prüf sie kurz und tippe unten auf Speichern.' }, done);
+  });
   $('#un', d).addEventListener('input', () => { const u = chipVal(d, 'un'); $('#per', d).textContent = per(u); $('#pu', d).textContent = u; });
 }
 

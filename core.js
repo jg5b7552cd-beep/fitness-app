@@ -104,6 +104,15 @@ export function validEan(s) {
   return (10 - d.reverse().reduce((t, x, i) => t + x * (i % 2 ? 1 : 3), 0) % 10) % 10 === c;
 }
 
+/** Fertige Nährwerte als Text: STADION1;Name;Marke;Einheit;Portion=Menge;20 Werte je 100 g in der Reihenfolge von N, leer = keine Angabe. */
+export function parseCode(s) {
+  const p = String(s).trim().replace(/^`+|`+$/g, '').split(';').map(x => x.trim());
+  if (p[0] !== 'STADION1' || p.length !== 5 + N.length || !p[1] || !['g', 'ml', 'Stück'].includes(p[3])) return null;
+  const v = p.slice(5).map(x => x === '' ? null : Number(x)), [pn, pa] = p[4].split('=');
+  if (v[0] == null || v.some(x => x != null && !(x >= 0))) return null;
+  return { name: p[1].slice(0, 120), brand: p[2].slice(0, 60), unit: p[3], v, por: pn && +pa > 0 ? [[pn, +pa]] : [] };
+}
+
 // ---- Produktsuche bei Open Food Facts ----
 const OFF = [
   ['energy-kcal', 1], ['proteins', 1], ['carbohydrates', 1], ['fat', 1], ['saturated-fat', 1], ['sugars', 1], ['fiber', 1], ['salt', 1],
@@ -112,7 +121,7 @@ const OFF = [
 ];
 export function fromOFF(ean, p) {
   const n = p.nutriments || {}, val = k => { const x = Number(n[k + '_100g']); return n[k + '_100g'] === '' || n[k + '_100g'] == null || !isFinite(x) || x < 0 ? null : x; };
-  const v = OFF.map(([k, f]) => { const x = val(k); return x == null ? null : +(x * f).toFixed(3); });
+  const v = OFF.map(([k, f], i) => { const x = val(k); return x == null || (x === 0 && i >= 8) ? null : +(x * f).toFixed(3); }); // 0 bei Mikros heißt dort fast immer: nicht angegeben
   if (v[0] == null && val('energy') != null) v[0] = Math.round(val('energy') / 4.184);
   const q = String(p.quantity || ''), unit = /\d\s*(ml|cl|l)\b/i.test(q) && !/\d\s*k?g\b/i.test(q) ? 'ml' : 'g';
   const por = [], s = Number(p.serving_quantity), g = Number(p.product_quantity);
